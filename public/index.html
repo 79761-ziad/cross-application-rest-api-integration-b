@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marketplace B</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>Marketplace <span id="app-name">Application B</span></h1>
+        <p class="subtitle">Our own products, plus products from our external supplier, fetched live through its REST API.</p>
+      </div>
+      <button id="refresh-btn" class="btn btn-ghost" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ========== LOCAL DATA ========== -->
+    <section class="panel panel-local" aria-labelledby="local-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="local-title">Our products</h2>
+          <p class="panel-note">Stored in this application's own database.</p>
+        </div>
+        <span class="tag tag-local">Local</span>
+      </div>
+
+      <form id="product-form" class="product-form" novalidate>
+        <input type="hidden" name="id" />
+        <div class="field">
+          <label for="f-name">Name</label>
+          <input id="f-name" name="name" maxlength="200" required placeholder="e.g. Berber Carpet" />
+        </div>
+        <div class="field field-wide">
+          <label for="f-description">Description</label>
+          <input id="f-description" name="description" maxlength="2000" placeholder="Short description" />
+        </div>
+        <div class="field field-small">
+          <label for="f-price">Price</label>
+          <input id="f-price" name="price" type="number" step="0.01" min="0" required placeholder="0.00" />
+        </div>
+        <div class="field field-small">
+          <label for="f-currency">Currency</label>
+          <input id="f-currency" name="currency" maxlength="10" required value="PLN" />
+        </div>
+        <div class="form-actions">
+          <button id="submit-btn" class="btn btn-primary" type="submit">Add product</button>
+          <button id="cancel-btn" class="btn btn-ghost" type="button" hidden>Cancel</button>
+        </div>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <div id="local-list" class="table-wrap" aria-live="polite"></div>
+    </section>
+
+    <!-- ========== EXTERNAL DATA ========== -->
+    <section class="panel panel-external" aria-labelledby="external-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="external-title">External supplier products</h2>
+          <p class="panel-note">Fetched by our backend from the partner application's REST API. Read-only.</p>
+        </div>
+        <span class="tag tag-external">External</span>
+      </div>
+
+      <div id="partner-status" class="status" role="status"></div>
+      <div id="external-list" class="table-wrap" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="container site-footer">
+    API: <a href="/api/products">/api/products</a> ·
+    <a href="/api/partner-products">/api/partner-products</a> ·
+    <a href="/api/catalog">/api/catalog</a> ·
+    <a href="/api/health">/api/health</a>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
