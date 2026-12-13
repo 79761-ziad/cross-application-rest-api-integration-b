@@ -1,0 +1,19 @@
+{
+  "name": "marketplace-b",
+  "version": "1.0.0",
+  "description": "Application B of the Cross-Application REST API Integration assignment: a Node.js marketplace that serves its own products and shows the partner application's products as external supplier products.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
