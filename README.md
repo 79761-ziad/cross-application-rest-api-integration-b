@@ -8,7 +8,7 @@ Node.js / Express marketplace that shows **its own products** together with **ex
 
 | | Student ID |
 |---|---|
-| **Me (owner of this repository)** | `79761` |
+| **Me (owner of this repository)** | `TODO_MY_STUDENT_ID` |
 | **Partner** | `79726` |
 
 ## Links
@@ -27,7 +27,7 @@ Node.js / Express marketplace that shows **its own products** together with **ex
 Application B is one half of a two-application marketplace. It is fully independent from Application A: it has its own code, its own database and its own deployment.
 
 - **CRUD** on its own products (create, read, update, delete) through the web interface and the REST API.
-- **Own database**: PostgreSQL when `DATABASE_URL` is set (used in deployment), or a local SQLite file when it is not (zero-setup local runs).
+- **Own database**: **Firebase Cloud Firestore** in its own Firebase project (`DB_DRIVER=firestore`). A local SQLite file (`DB_DRIVER=sqlite`) is available as a zero-setup fallback for quick local runs and tests.
 - **Exposes its data** through `GET /api/products`, which is the endpoint Application A's backend calls.
 - **Consumes the partner's data** from its **backend** (`GET /api/partner-products` → calls Application A's `GET /api/products`). The browser never talks to the partner directly.
 - **Shows both sources clearly** in two sections:
@@ -37,7 +37,7 @@ Application B is one half of a two-application marketplace. It is fully independ
 - **No loops**: `GET /api/products` only reads our own database and never calls the partner, so the two applications can never call each other recursively.
 - **No database sharing**: Application B never touches Application A's database (and vice versa). All communication is JSON over HTTP.
 
-**Tech stack:** Node.js 22+, Express 4, PostgreSQL (`pg`) / SQLite (`node:sqlite`), plain HTML + CSS + JavaScript frontend served by the same Express server.
+**Tech stack:** Node.js 22+, Express 4, Firebase Cloud Firestore (`firebase-admin`), SQLite (`node:sqlite`, local fallback), plain HTML + CSS + JavaScript frontend served by the same Express server.
 
 ---
 
@@ -47,7 +47,7 @@ Application B is one half of a two-application marketplace. It is fully independ
 flowchart LR
     subgraph B["Application B (this repo) — Node.js"]
         UIB["Web UI<br/>(HTML/CSS/JS)"] -->|JSON / HTTP| APIB["Express REST API"]
-        APIB -->|SQL| DBB[("PostgreSQL / SQLite<br/>B's own database")]
+        APIB -->|Firebase Admin SDK| DBB[("Firebase Cloud Firestore<br/>B's own database")]
     end
 
     subgraph A["Application A (partner) — ASP.NET Core"]
@@ -64,7 +64,7 @@ Plain-text version:
 ```
  ┌──────────── Application B (this repo) ───────────┐        ┌──────────── Application A (partner) ─────────────┐
  │                                                   │        │                                                  │
- │  Browser UI ──► Express API ──► Postgres/SQLite   │        │  React UI ──► ASP.NET Core API ──► Supabase PG   │
+ │  Browser UI ──► Express API ──► Firestore         │        │  React UI ──► ASP.NET Core API ──► Supabase PG   │
  │                     │                             │        │                     │                            │
  └─────────────────────┼─────────────────────────────┘        └─────────────────────┼────────────────────────────┘
                        │   GET /api/products (JSON over HTTPS)                      │
@@ -243,7 +243,7 @@ curl http://localhost:3000/api/catalog
 curl http://localhost:3000/api/health
 ```
 ```json
-{ "status": "ok", "app": "Application B", "database": "postgres", "partnerConfigured": true }
+{ "status": "ok", "app": "Application B", "database": "firestore", "partnerConfigured": true }
 ```
 
 ---
@@ -252,8 +252,25 @@ curl http://localhost:3000/api/health
 
 ### Prerequisites
 
-- **Node.js 22.13 or newer** (`node -v`) — SQLite is built into Node, nothing else to install.
-- Optional: a PostgreSQL database if you want to test with Postgres instead of SQLite.
+- **Node.js 22.13 or newer** (`node -v`)
+- A **Firebase project** with Cloud Firestore and a service-account key — see [Firebase setup](#firebase-setup) below.
+  (To just try the app without Firebase, set `DB_DRIVER=sqlite` instead.)
+
+### Firebase setup
+
+1. Go to https://console.firebase.google.com → **Create a project** (e.g. `marketplace-b`). Google Analytics is not needed.
+2. Left menu → **Build → Firestore Database** → **Create database** → location `eur3 (europe-west)` → **Start in production mode**.
+   Production mode blocks all direct client access; only this backend (through the Admin SDK) can read and write — which is exactly the rule of this assignment.
+3. ⚙️ **Project settings → Service accounts → Generate new private key** → a `.json` file downloads.
+4. Move it into the project root and rename it `firebase-service-account.json`. It is already in `.gitignore` — **never commit it**.
+5. In `.env`: `DB_DRIVER=firestore` and `FIREBASE_SERVICE_ACCOUNT_PATH=./firebase-service-account.json`.
+
+Data layout in Firestore:
+
+```
+products/{id}       { id, name, description, price, currency, source, createdAt }
+counters/products   { next }   ← gives products numeric ids 1, 2, 3… as required by the shared contract
+```
 
 ### 1. Install
 
@@ -275,14 +292,17 @@ Then edit `.env`:
 |---|---|---|
 | `PORT` | `3000` | HTTP port |
 | `APP_NAME` | `Application B` | Name stamped in `source` of our products |
-| `DATABASE_URL` | *(empty)* | PostgreSQL connection string. Empty → SQLite |
-| `SQLITE_PATH` | `./data/marketplace-b.db` | SQLite file (only when `DATABASE_URL` is empty) |
+| `DB_DRIVER` | `sqlite` | `firestore` (Firebase) or `sqlite` (local file) |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | *(empty)* | Local: path to the Firebase service-account JSON key |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | *(empty)* | Deployment: the same key, base64-encoded |
+| `FIRESTORE_COLLECTION` | `products` | Firestore collection name |
+| `SQLITE_PATH` | `./data/marketplace-b.db` | SQLite file (only when `DB_DRIVER=sqlite`) |
 | `PARTNER_API_BASE_URL` | *(empty)* | Base URL of Application A, **without** `/api/products` |
 | `PARTNER_TIMEOUT_MS` | `5000` | Max wait for the partner |
 | `CORS_ORIGINS` | `*` | Browser origins allowed to call this API (comma-separated) |
 | `SEED_DATA` | `true` | Insert 3 example products when the database is empty |
 
-The table `products` is created automatically on start.
+With `DB_DRIVER=firestore`, the `products` collection is created automatically when the first product is written (the 3 example products are added on the first start). With SQLite, the table is created automatically.
 
 ### 3. Run
 
@@ -312,14 +332,16 @@ Stop the mock with Ctrl+C and click **Refresh**: the external section shows a wa
 npm test
 ```
 
-7 tests: contract shape, full CRUD, validation, partner online, combined catalog, partner down (HTTP 200 + local data still works), partner not configured.
+14 tests — the same 7 checks run on both database drivers (SQLite, and Firestore through an in-memory Firestore stand-in, so no Firebase project or internet is needed): contract shape, full CRUD, validation, partner online, combined catalog, partner down (HTTP 200 + local data still works), partner not configured.
 
 ---
 
 ## Connecting the two applications (deployment checklist)
 
 1. Deploy this app and set its environment variables:
-   - `DATABASE_URL` = a hosted PostgreSQL (e.g. Neon, Supabase, Render Postgres). Free hosting disks are often wiped on restart, so don't rely on SQLite in production.
+   - `DB_DRIVER` = `firestore`
+   - `FIREBASE_SERVICE_ACCOUNT_BASE64` = your key file as one base64 line, made with
+     `base64 -i firebase-service-account.json | tr -d '\n'` (macOS) or `base64 -w0 firebase-service-account.json` (Linux)
    - `PARTNER_API_BASE_URL` = `https://marketplace-a-api.salmontree-30f1f226.polandcentral.azurecontainerapps.io`
 2. Send your deployed URL to your partner. They set it in **their** config as `PartnerApi__BaseUrl` (e.g. `https://your-app.onrender.com`). Their backend will call `https://your-app.onrender.com/api/products`.
 3. Check both directions:
@@ -352,12 +374,14 @@ marketplace-b/
 │   ├── app.js                    # Express app: routes, CORS, static UI, errors
 │   ├── config.js                 # environment variables
 │   ├── validation.js             # input validation for POST/PUT
-│   ├── db/index.js               # repository: PostgreSQL or SQLite
+│   ├── db/index.js               # repository: picks Firestore or SQLite
+│   ├── db/firestore.js           # Firestore driver (Firebase Admin SDK)
 │   ├── routes/products.js        # local CRUD  (/api/products)
 │   └── services/partnerClient.js # calls Application A, with timeout + fallback
 ├── public/                       # web interface (index.html, styles.css, app.js)
 ├── scripts/mock-partner-a.js     # local stand-in for Application A
 ├── test/api.test.js              # automated tests (node:test)
+├── test/fakeFirestore.js         # in-memory Firestore stand-in for tests
 ├── docs/screenshots/
 ├── .env.example
 ├── Dockerfile
