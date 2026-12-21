@@ -2,12 +2,13 @@
 // The partner application never touches this database; it only sees our data
 // through GET /api/products.
 //
-// Two interchangeable drivers with the same interface:
-//   - PostgreSQL, when DATABASE_URL is set (use this when deployed)
-//   - SQLite (built into Node.js 22), otherwise (zero setup for local runs)
+// Two interchangeable drivers with the same interface (list/get/create/update/remove):
+//   - firestore : Firebase Cloud Firestore (used in deployment)
+//   - sqlite    : a local file, built into Node.js (zero-setup local runs and tests)
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { createFirestoreRepository } = require("./firestore");
 
 const SEED_PRODUCTS = [
   { name: "Berber Carpet", description: "Hand-woven wool carpet from the Atlas Mountains", price: 450.0, currency: "PLN" },
@@ -15,9 +16,8 @@ const SEED_PRODUCTS = [
   { name: "Ceramic Tagine Pot", description: "Hand-painted clay tagine for slow cooking", price: 135.5, currency: "PLN" },
 ];
 
-// Converts a database row into the shared JSON contract.
-// Numbers are forced to real numbers: Postgres returns NUMERIC as strings,
-// and the partner's C# client expects a number.
+// Converts a stored record into the shared JSON contract.
+// Numbers are forced to real numbers because the partner's C# client expects them.
 function toDto(row, appName) {
   return {
     id: Number(row.id),
@@ -30,7 +30,15 @@ function toDto(row, appName) {
 }
 
 function createSqliteRepository(filePath, appName) {
-  const { DatabaseSync } = require("node:sqlite");
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = require("node:sqlite"));
+  } catch {
+    throw new Error(
+      `SQLite needs Node.js 22.13+, but this process runs Node ${process.version} (${process.execPath}). ` +
+        "Upgrade Node, or set DB_DRIVER=firestore."
+    );
+  }
   if (filePath !== ":memory:") {
     fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
   }
@@ -80,74 +88,16 @@ function createSqliteRepository(filePath, appName) {
   };
 }
 
-function createPostgresRepository(connectionString, appName) {
-  const { Pool } = require("pg");
-  const isLocal = /localhost|127\.0\.0\.1/.test(connectionString);
-  const pool = new Pool({
-    connectionString,
-    // Most hosted Postgres providers (Neon, Supabase, Render...) require SSL.
-    ssl: isLocal ? false : { rejectUnauthorized: false },
-  });
-
-  const ready = pool.query(`
-    CREATE TABLE IF NOT EXISTS products (
-      id          SERIAL PRIMARY KEY,
-      name        VARCHAR(200)  NOT NULL,
-      description VARCHAR(2000),
-      price       NUMERIC(12,2) NOT NULL,
-      currency    VARCHAR(10)   NOT NULL,
-      source      VARCHAR(100)  NOT NULL,
-      created_at  TIMESTAMPTZ   NOT NULL DEFAULT now()
-    )
-  `);
-
-  async function q(sql, params) {
-    await ready;
-    return pool.query(sql, params);
+async function createRepository(config) {
+  const { dbDriver, sqlitePath, appName, seed, firestore, firestoreDb } = config;
+  let repo;
+  if (dbDriver === "firestore") {
+    repo = createFirestoreRepository(firestore || {}, appName, toDto, firestoreDb);
+  } else if (dbDriver === "sqlite" || !dbDriver) {
+    repo = createSqliteRepository(sqlitePath, appName);
+  } else {
+    throw new Error(`Unknown DB_DRIVER "${dbDriver}". Use "firestore" or "sqlite".`);
   }
-
-  return {
-    driver: "postgres",
-    async list() {
-      const { rows } = await q("SELECT * FROM products ORDER BY id");
-      return rows.map((r) => toDto(r, appName));
-    },
-    async get(id) {
-      const { rows } = await q("SELECT * FROM products WHERE id = $1", [id]);
-      return rows[0] ? toDto(rows[0], appName) : null;
-    },
-    async create(p) {
-      const { rows } = await q(
-        "INSERT INTO products (name, description, price, currency, source) VALUES ($1, $2, $3, $4, $5) RETURNING *",
-        [p.name, p.description, p.price, p.currency, appName]
-      );
-      return toDto(rows[0], appName);
-    },
-    async update(id, p) {
-      const { rows } = await q(
-        "UPDATE products SET name = $1, description = $2, price = $3, currency = $4 WHERE id = $5 RETURNING *",
-        [p.name, p.description, p.price, p.currency, id]
-      );
-      return rows[0] ? toDto(rows[0], appName) : null;
-    },
-    async remove(id) {
-      const { rowCount } = await q("DELETE FROM products WHERE id = $1", [id]);
-      return rowCount > 0;
-    },
-    async count() {
-      const { rows } = await q("SELECT COUNT(*)::int AS n FROM products");
-      return rows[0].n;
-    },
-    async close() {
-      await pool.end();
-    },
-  };
-}
-
-async function createRepository({ databaseUrl, sqlitePath, appName, seed }) {
-  const repo = databaseUrl
-    ? createPostgresRepository(databaseUrl, appName)
-    : createSqliteRepository(sqlitePath, appName);
 
   if (seed && (await repo.count()) === 0) {
     for (const p of SEED_PRODUCTS) await repo.create(p);

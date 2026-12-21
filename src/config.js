@@ -16,10 +16,17 @@ const config = {
   // shows this value in its "Source" column.
   appName: process.env.APP_NAME || "Application B",
 
-  // Database: if DATABASE_URL is set, PostgreSQL is used (recommended for
-  // deployment). Otherwise a local SQLite file is used.
-  databaseUrl: process.env.DATABASE_URL || "",
+  // Database driver: "firestore" (Firebase, used when deployed) or
+  // "sqlite" (local file, zero setup). Defaults to sqlite.
+  dbDriver: (process.env.DB_DRIVER || "sqlite").toLowerCase(),
   sqlitePath: process.env.SQLITE_PATH || "./data/marketplace-b.db",
+  firestore: {
+    // Local: path to the service-account JSON key downloaded from Firebase.
+    serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || "",
+    // Deployment: the same JSON key, base64-encoded, in one variable.
+    serviceAccountBase64: process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 || "",
+    collection: process.env.FIRESTORE_COLLECTION || "products",
+  },
 
   // Partner application (Application A). Base URL only, e.g.
   // https://marketplace-a-api.example.com  (no trailing /api/products).
