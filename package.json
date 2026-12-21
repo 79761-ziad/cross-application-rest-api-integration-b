@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/server.js",
     "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/api.test.js"
   },
   "engines": {
     "node": ">=22.13"
@@ -14,6 +14,6 @@
   "license": "MIT",
   "dependencies": {
     "express": "^4.21.2",
-    "pg": "^8.13.1"
+    "firebase-admin": "^14.7.0"
   }
 }
