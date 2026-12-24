@@ -4,18 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Marketplace B</title>
+  <link rel="preload" href="fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div>
-        <h1>Marketplace <span id="app-name">Application B</span></h1>
-        <p class="subtitle">Our own products, plus products from our external supplier, fetched live through its REST API.</p>
-      </div>
-      <button id="refresh-btn" class="btn btn-ghost" type="button">Refresh</button>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <span class="brand">Marketplace&nbsp;B</span>
+      <nav class="topbar-links">
+        <a href="/api/products">API</a>
+        <a href="/api/health">Status</a>
+        <button id="refresh-btn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+      </nav>
     </div>
   </header>
+
+  <section class="hero container">
+    <p class="eyebrow">Cross-application marketplace</p>
+    <h1>Marketplace <span id="app-name">Application B</span></h1>
+    <p class="subtitle">Our own products, plus products from our external supplier, fetched live through its REST API.</p>
+  </section>
 
   <main class="container">
     <section class="panel panel-local" aria-labelledby="local-title">
@@ -31,7 +40,7 @@
         <input type="hidden" name="id" />
         <div class="field">
           <label for="f-name">Name</label>
-          <input id="f-name" name="name" maxlength="200" required placeholder="e.g. Berber Carpet" />
+          <input id="f-name" name="name" maxlength="200" required placeholder="Berber Carpet" />
         </div>
         <div class="field field-wide">
           <label for="f-description">Description</label>
@@ -69,11 +78,14 @@
     </section>
   </main>
 
-  <footer class="container site-footer">
-    API: <a href="/api/products">/api/products</a> ·
-    <a href="/api/partner-products">/api/partner-products</a> ·
-    <a href="/api/catalog">/api/catalog</a> ·
-    <a href="/api/health">/api/health</a>
+  <footer class="container">
+    <div class="site-footer">
+      <span>API</span>
+      <a href="/api/products">/api/products</a>
+      <a href="/api/partner-products">/api/partner-products</a>
+      <a href="/api/catalog">/api/catalog</a>
+      <a href="/api/health">/api/health</a>
+    </div>
   </footer>
 
   <div id="toast" class="toast" role="status" hidden></div>
