@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
 
 REPO_URL="${1:-https://github.com/79761-ziad/cross-application-rest-api-integration-b.git}"
-APP_DIR="$HOME/marketplace-b"
+APP_DIR="$HOME/cross-application-rest-api-integration-b"
 
 echo "==> 1/6 System packages"
-sudo apt-get update -y
-sudo apt-get install -y git nginx curl ca-certificates
+sudo dnf install -y git nginx
 
-echo "==> 2/6 Swap (t3.micro has only 1 GB RAM; npm install needs headroom)"
+echo "==> 2/6 Swap"
 if ! grep -q /swapfile < <(swapon --show); then
-  sudo fallocate -l 1G /swapfile
+  sudo dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none
   sudo chmod 600 /swapfile
   sudo mkswap /swapfile
   sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 fi
 
-echo "==> 3/6 Node.js 22 + PM2"
-if [[ "$(node -v 2>/dev/null)" != v22* ]]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-  sudo apt-get install -y nodejs
+echo "==> 3/6 Node.js 24 + PM2"
+if [[ "$(node -v 2>/dev/null)" != v24* ]]; then
+  curl -fsSL https://rpm.nodesource.com/setup_24.x | sudo bash -
+  sudo dnf install -y nodejs
 fi
 sudo npm install -g pm2
 node -v && npm -v && pm2 -v
@@ -32,10 +30,11 @@ if [ ! -d "$APP_DIR/.git" ]; then
 fi
 
 echo "==> 5/6 nginx (port 80 -> 3000)"
-sudo cp "$APP_DIR/deploy/nginx.conf" /etc/nginx/sites-available/marketplace-b
-sudo ln -sf /etc/nginx/sites-available/marketplace-b /etc/nginx/sites-enabled/marketplace-b
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
+sudo cp "$APP_DIR/deploy/nginx.conf" /etc/nginx/conf.d/marketplace-b.conf
+if ! sudo nginx -t 2>/dev/null; then
+  sudo sed -i 's/ default_server//' /etc/nginx/conf.d/marketplace-b.conf
+  sudo nginx -t
+fi
 sudo systemctl enable --now nginx
 sudo systemctl reload nginx
 

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/marketplace-b}"
+APP_DIR="${APP_DIR:-$HOME/cross-application-rest-api-integration-b}"
 BRANCH="${BRANCH:-main}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/api/health}"
 
