@@ -63,7 +63,6 @@ h2 { margin: 0; font-size: 1.25rem; }
 .tag-local, .badge-local { background: var(--local-bg); color: var(--local); }
 .tag-external, .badge-external { background: var(--external-bg); color: var(--external); }
 
-/* ---- Form ---- */
 .product-form {
   display: grid;
   grid-template-columns: 1.2fr 2fr 0.7fr 0.6fr auto;
@@ -99,7 +98,6 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color
 }
 .product-form.editing { background: #fff8f2; border-color: var(--primary); }
 
-/* ---- Buttons ---- */
 .btn {
   font: inherit;
   font-size: 0.9rem;
@@ -119,7 +117,6 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color
 .btn-danger:hover:not(:disabled) { background: var(--danger-bg); }
 .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
 
-/* ---- Tables ---- */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th {
@@ -140,7 +137,6 @@ td.actions .btn + .btn { margin-left: 6px; }
 .source-name { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
 .empty { color: var(--muted); padding: 12px 0; margin: 0; }
 
-/* ---- Partner status ---- */
 .status { margin-bottom: 12px; font-size: 0.9rem; }
 .status:empty { display: none; }
 .status-ok { color: var(--local); }
@@ -151,7 +147,6 @@ td.actions .btn + .btn { margin-left: 6px; }
   border-radius: 8px;
 }
 
-/* ---- Toast ---- */
 .toast {
   position: fixed;
   bottom: 20px;

@@ -1,12 +1,3 @@
-// A tiny stand-in for the partner's Application A, for local testing only.
-// It serves GET /api/products in exactly the same JSON format as the real
-// ASP.NET Core Application A.
-//
-//   node scripts/mock-partner-a.js            -> http://localhost:5106
-//   PARTNER_API_BASE_URL=http://localhost:5106 npm start
-//
-// Stop it (Ctrl+C) to see how Application B behaves when the partner is down.
-
 const http = require("node:http");
 const port = Number(process.env.PORT) || 5106;
 

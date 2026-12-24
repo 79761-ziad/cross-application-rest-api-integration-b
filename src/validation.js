@@ -1,7 +1,3 @@
-// Validates the body of POST/PUT /api/products.
-// Only name, description, price and currency are accepted from the client.
-// id and source are always set by the server.
-
 function validateProductInput(body) {
   const errors = {};
   const input = body && typeof body === "object" ? body : {};

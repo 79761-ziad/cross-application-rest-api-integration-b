@@ -1,7 +1,3 @@
-// Local CRUD on THIS application's products.
-// GET /api/products is also the endpoint the partner's backend calls.
-// It must only read our own database and never call the partner.
-
 const express = require("express");
 const { validateProductInput } = require("../validation");
 

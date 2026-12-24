@@ -1,13 +1,3 @@
-// Calls the PARTNER application's REST API (Application A) from our backend.
-//
-// Rules that keep the integration safe:
-//   1. It only ever calls the partner's GET /api/products, which reads the
-//      partner's own database. Our own GET /api/products never calls the
-//      partner. So the two apps can never call each other in a loop.
-//   2. Any failure (not configured, timeout, DNS error, HTTP 5xx, bad JSON)
-//      becomes { available: false, error, products: [] } instead of an
-//      exception, so our local functionality keeps working.
-
 function normalizeProduct(p) {
   return {
     id: Number(p.id ?? p.Id),

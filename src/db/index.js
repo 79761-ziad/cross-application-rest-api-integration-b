@@ -1,11 +1,3 @@
-// Product repository for THIS application's own database.
-// The partner application never touches this database; it only sees our data
-// through GET /api/products.
-//
-// Two interchangeable drivers with the same interface (list/get/create/update/remove):
-//   - firestore : Firebase Cloud Firestore (used in deployment)
-//   - sqlite    : a local file, built into Node.js (zero-setup local runs and tests)
-
 const fs = require("node:fs");
 const path = require("node:path");
 const { createFirestoreRepository } = require("./firestore");
@@ -16,8 +8,6 @@ const SEED_PRODUCTS = [
   { name: "Ceramic Tagine Pot", description: "Hand-painted clay tagine for slow cooking", price: 135.5, currency: "PLN" },
 ];
 
-// Converts a stored record into the shared JSON contract.
-// Numbers are forced to real numbers because the partner's C# client expects them.
 function toDto(row, appName) {
   return {
     id: Number(row.id),

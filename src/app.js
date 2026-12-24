@@ -1,6 +1,3 @@
-// Builds the Express application. Kept separate from server.js so tests can
-// create an app with an in-memory database and a fake partner.
-
 const path = require("node:path");
 const express = require("express");
 const { productsRouter } = require("./routes/products");
@@ -10,7 +7,6 @@ function createApp({ repo, partnerClient, appName, corsOrigins = ["*"] }) {
   app.disable("x-powered-by");
   app.use(express.json({ limit: "100kb" }));
 
-  // CORS: lets other browser apps (e.g. the partner's frontend) read our API.
   app.use("/api", (req, res, next) => {
     const origin = req.headers.origin;
     if (corsOrigins.includes("*")) {
@@ -25,15 +21,12 @@ function createApp({ repo, partnerClient, appName, corsOrigins = ["*"] }) {
     next();
   });
 
-  // ---- Local data ---------------------------------------------------------
   app.use("/api/products", productsRouter(repo));
 
-  // ---- External data: our backend calls the partner's API ---------------
   app.get("/api/partner-products", async (req, res) => {
     res.json(await partnerClient.getProducts());
   });
 
-  // ---- Local + external in one response ---------------------------------
   app.get("/api/catalog", async (req, res, next) => {
     try {
       const [local, external] = await Promise.all([repo.list(), partnerClient.getProducts()]);
@@ -43,7 +36,6 @@ function createApp({ repo, partnerClient, appName, corsOrigins = ["*"] }) {
     }
   });
 
-  // ---- Health / info ----------------------------------------------------
   app.get("/api/health", (req, res) => {
     res.json({
       status: "ok",
@@ -57,11 +49,8 @@ function createApp({ repo, partnerClient, appName, corsOrigins = ["*"] }) {
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 
-  // ---- Web interface ----------------------------------------------------
   app.use(express.static(path.join(__dirname, "..", "public")));
 
-  // ---- Errors -----------------------------------------------------------
-  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err.type === "entity.parse.failed") {
       return res.status(400).json({ error: "Request body is not valid JSON" });

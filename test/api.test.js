@@ -1,8 +1,3 @@
-// Run with: npm test
-// Runs the whole API suite twice: once on SQLite and once on the Firestore
-// driver (backed by an in-memory Firestore stand-in), each against a small
-// fake "Application A" server. No internet or Firebase project needed.
-
 const { test, before, after, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
@@ -11,11 +6,9 @@ const { createPartnerClient } = require("../src/services/partnerClient");
 const { createApp } = require("../src/app");
 const { createFakeFirestore } = require("./fakeFirestore");
 
-// Exactly the JSON shape Application A (the partner's ASP.NET Core API) returns.
 const PARTNER_PRODUCTS = [
   { id: 1, name: "Moroccan Leather Bag", description: "Handmade leather bag", price: 120.0, currency: "PLN", source: "Application A" },
 ];
-
 
 for (const driver of ["sqlite", "firestore"]) {
  describe(driver, () => {
@@ -51,7 +44,6 @@ for (const driver of ["sqlite", "firestore"]) {
     });
     ({ server: appServer, url: baseUrl } = await listen(app));
 
-    // Same app, but the partner URL points at a port where nothing is listening.
     const down = createApp({
       repo,
       appName: "Application B",
@@ -85,7 +77,6 @@ for (const driver of ["sqlite", "firestore"]) {
   });
 
   test(`[${driver}] full CRUD cycle`, async () => {
-    // create (client-supplied id/source are ignored)
     let res = await fetch(`${baseUrl}/api/products`,
       json("POST", { id: 999, name: "Mint Tea", description: "Gunpowder green tea", price: 24.5, currency: "pln", source: "Hacker" }));
     assert.equal(res.status, 201);
@@ -95,17 +86,14 @@ for (const driver of ["sqlite", "firestore"]) {
     assert.equal(created.source, "Application B");
     assert.notEqual(created.id, 999);
 
-    // read one
     res = await fetch(`${baseUrl}/api/products/${created.id}`);
     assert.equal(res.status, 200);
 
-    // update
     res = await fetch(`${baseUrl}/api/products/${created.id}`,
       json("PUT", { name: "Mint Tea (large)", description: "500 g", price: 39.99, currency: "PLN" }));
     assert.equal(res.status, 200);
     assert.equal((await res.json()).price, 39.99);
 
-    // delete
     res = await fetch(`${baseUrl}/api/products/${created.id}`, { method: "DELETE" });
     assert.equal(res.status, 204);
     res = await fetch(`${baseUrl}/api/products/${created.id}`);

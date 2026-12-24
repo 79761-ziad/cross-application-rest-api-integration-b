@@ -19,6 +19,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Failed to start:", err);
+  console.error("Failed to start:", err.message);
   process.exit(1);
 });

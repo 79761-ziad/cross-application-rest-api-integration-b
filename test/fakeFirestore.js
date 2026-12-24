@@ -1,13 +1,9 @@
-// Minimal in-memory stand-in for the Firebase Admin Firestore API, covering
-// exactly the calls src/db/firestore.js makes. Lets the tests run the
-// Firestore driver without internet access or a Firebase project.
-
 function snapshot(id, data) {
   return { id, exists: data !== undefined, data: () => (data === undefined ? undefined : structuredClone(data)) };
 }
 
 function createFakeFirestore() {
-  const store = new Map(); // "collection/docId" -> data
+  const store = new Map();
 
   function docRef(col, id) {
     const key = `${col}/${id}`;

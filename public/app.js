@@ -1,7 +1,3 @@
-// Web interface for Application B. Talks only to OUR backend:
-//   /api/products          -> our own products (CRUD)
-//   /api/partner-products  -> partner products, fetched by our backend
-
 const $ = (sel) => document.querySelector(sel);
 
 const form = $("#product-form");
@@ -14,7 +10,6 @@ const partnerStatus = $("#partner-status");
 
 let localProducts = [];
 
-// ---------- helpers ----------
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -48,7 +43,6 @@ async function api(path, options = {}) {
   return body;
 }
 
-// ---------- rendering ----------
 function renderTable(products, { kind, editable }) {
   if (!products.length) {
     return `<p class="empty">${kind === "local" ? "No products yet. Add one above." : "No external products to show."}</p>`;
@@ -79,7 +73,6 @@ function renderTable(products, { kind, editable }) {
     </table>`;
 }
 
-// ---------- loading ----------
 async function loadLocal() {
   try {
     localProducts = await api("/api/products");
@@ -115,10 +108,9 @@ async function loadInfo() {
     const info = await api("/api/info");
     $("#app-name").textContent = info.appName;
     document.title = `Marketplace – ${info.appName}`;
-  } catch { /* cosmetic only */ }
+  } catch { }
 }
 
-// ---------- form (create + update) ----------
 function resetForm() {
   form.reset();
   form.elements.id.value = "";
@@ -173,7 +165,6 @@ form.addEventListener("submit", async (e) => {
 
 cancelBtn.addEventListener("click", resetForm);
 
-// ---------- table actions (edit / delete) ----------
 localList.addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
@@ -184,7 +175,6 @@ localList.addEventListener("click", async (e) => {
   if (btn.dataset.action === "edit") return startEdit(product);
 
   if (btn.dataset.action === "delete") {
-    // Two-step confirm without a browser dialog.
     if (btn.dataset.confirm !== "1") {
       btn.dataset.confirm = "1";
       btn.textContent = "Confirm delete";
@@ -206,7 +196,6 @@ localList.addEventListener("click", async (e) => {
 
 $("#refresh-btn").addEventListener("click", () => { loadLocal(); loadExternal(); });
 
-// ---------- start ----------
 loadInfo();
 loadLocal();
 loadExternal();
