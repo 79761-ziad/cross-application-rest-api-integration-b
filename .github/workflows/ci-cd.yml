@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: 24
 
 jobs:
   test:
@@ -66,13 +66,13 @@ jobs:
         run: |
           URL="http://$EC2_HOST"
           for i in 1 2 3 4 5; do
-            if curl -fsS "$URL/api/health" -o health.json; then break; fi
+            if curl -fsSL "$URL/api/health" -o health.json; then break; fi
             echo "not ready yet, retrying..."; sleep 5
           done
           cat health.json; echo
           grep -q '"status":"ok"' health.json
           grep -q '"database":"firestore"' health.json
-          curl -fsS "$URL/api/products" | head -c 300; echo
+          curl -fsSL "$URL/api/products" | head -c 300; echo
           echo "### Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove SSH key
