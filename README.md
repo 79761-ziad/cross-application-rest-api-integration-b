@@ -19,7 +19,7 @@ Runs on an **AWS EC2** server (Node.js managed by **PM2**, behind **nginx**), st
 
 | | URL |
 |---|---|
-| **My deployed application (Application B)** | `TODO_MY_DEPLOYED_URL` |
+| **My deployed application (Application B)** | https://marketplace-b-ziad.duckdns.org |
 | **My GitHub repository** | https://github.com/79761-ziad/cross-application-rest-api-integration-b |
 | **Partner's deployed application (Application A)** — frontend | https://gentle-grass-006927410.8.azurestaticapps.net |
 | **Partner's deployed application (Application A)** — REST API | https://marketplace-a-api.salmontree-30f1f226.polandcentral.azurecontainerapps.io |
@@ -42,7 +42,7 @@ Application B is one half of a two-application marketplace. It is fully independ
 - **No loops**: `GET /api/products` only reads our own database and never calls the partner, so the two applications can never call each other recursively.
 - **No database sharing**: Application B never touches Application A's database (and vice versa). All communication is JSON over HTTP.
 
-**Tech stack:** Node.js 22, Express 4, Firebase Cloud Firestore (`firebase-admin`), AWS EC2 (Ubuntu 24.04) + PM2 + nginx, GitHub Actions, SQLite (`node:sqlite`, local fallback), plain HTML + CSS + JavaScript frontend served by the same Express app.
+**Tech stack:** Node.js 24, Express 4, Firebase Cloud Firestore (`firebase-admin`), AWS EC2 (Amazon Linux 2023) + PM2 + nginx, GitHub Actions, SQLite (`node:sqlite`, local fallback), plain HTML + CSS + JavaScript frontend served by the same Express app.
 
 ---
 
@@ -114,7 +114,9 @@ Each application calls the other's `GET {partner-base-url}/api/products`, which 
 
 ## REST API documentation
 
-Base URL locally: `http://localhost:3000` · deployed: `TODO_MY_DEPLOYED_URL`
+Base URL locally: `http://localhost:3000` · deployed: `https://marketplace-b-ziad.duckdns.org`
+
+Try it live: [https://marketplace-b-ziad.duckdns.org/api/products](https://marketplace-b-ziad.duckdns.org/api/products) · [/api/partner-products](https://marketplace-b-ziad.duckdns.org/api/partner-products) · [/api/catalog](https://marketplace-b-ziad.duckdns.org/api/catalog) · [/api/health](https://marketplace-b-ziad.duckdns.org/api/health)
 
 | Method | Path | Description | Success |
 |---|---|---|---|
@@ -358,8 +360,9 @@ git push (main) ──► GitHub Actions
                           → smoke test http://SERVER/api/health from outside
                                     │
                                     ▼
-      EC2 t3.micro, Ubuntu 24.04 (eu-central-1)
-      nginx :80 ──► Node.js 22 app on :3000, kept alive by PM2 ──► Firebase Firestore
+      EC2 t3.micro, Amazon Linux 2023 (eu-central-1)
+      nginx :443 (HTTPS, Let's Encrypt) ──► Node.js 24 app on :3000, kept alive by PM2 ──► Firebase Firestore
+      public address: https://marketplace-b-ziad.duckdns.org
 ```
 
 - **Pull requests** only run the tests.
@@ -370,7 +373,7 @@ git push (main) ──► GitHub Actions
 ### One-time setup
 
 **1. Launch the server** — EC2 → Launch instance (region eu-central-1):
-- Name `marketplace-b`, AMI **Ubuntu Server 24.04 LTS**, instance type **t3.micro**.
+- Name `marketplace-b`, AMI **Amazon Linux 2023**, instance type **t3.micro**.
 - Key pair → Create new → `marketplace-b-key`, RSA, `.pem` (downloads once — keep it safe).
 - Network: allow **SSH (22) from Anywhere** (GitHub Actions connects from changing IPs; login is by key only) and **HTTP (80) from the internet**.
 - Storage 20 GiB gp3. Launch.
@@ -380,15 +383,15 @@ git push (main) ──► GitHub Actions
 
 ```bash
 chmod 400 ~/Downloads/marketplace-b-key.pem
-ssh -i ~/Downloads/marketplace-b-key.pem ubuntu@SERVER_IP \
+ssh -i ~/Downloads/marketplace-b-key.pem ec2-user@ELASTIC_IP \
   'curl -fsSL https://raw.githubusercontent.com/79761-ziad/cross-application-rest-api-integration-b/main/scripts/setup-ec2.sh | bash'
 ```
 
 **3. Copy the secrets** (from the project folder on the Mac), then deploy once by hand:
 
 ```bash
-scp -i ~/Downloads/marketplace-b-key.pem .env firebase-service-account.json ubuntu@SERVER_IP:~/marketplace-b/
-ssh -i ~/Downloads/marketplace-b-key.pem ubuntu@SERVER_IP 'bash ~/marketplace-b/scripts/deploy.sh'
+scp -i ~/Downloads/marketplace-b-key.pem .env firebase-service-account.json ec2-user@ELASTIC_IP:~/cross-application-rest-api-integration-b/
+ssh -i ~/Downloads/marketplace-b-key.pem ec2-user@ELASTIC_IP 'bash ~/cross-application-rest-api-integration-b/scripts/deploy.sh'
 ```
 
 The server's `.env` needs `DB_DRIVER=firestore`, `FIREBASE_SERVICE_ACCOUNT_PATH=./firebase-service-account.json` and `PARTNER_API_BASE_URL` — the same as the local `.env`.
@@ -398,7 +401,7 @@ The server's `.env` needs `DB_DRIVER=firestore`, `FIREBASE_SERVICE_ACCOUNT_PATH=
 | Secret | Value |
 |---|---|
 | `EC2_HOST` | the server's public IP (or Elastic IP) |
-| `EC2_USER` | `ubuntu` |
+| `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | the whole content of `marketplace-b-key.pem` (`cat ~/Downloads/marketplace-b-key.pem \| pbcopy`) |
 
 From then on every push to `main` tests and deploys automatically (Actions → CI/CD).
@@ -412,20 +415,29 @@ pm2 restart marketplace-b  # restart by hand
 sudo systemctl status nginx
 ```
 
-### Optional: HTTPS with a free subdomain
+### Domain and HTTPS
 
-1. Get a free subdomain at https://www.duckdns.org (e.g. `marketplace-b.duckdns.org`) pointing at the Elastic IP.
-2. In the security group also allow **HTTPS (443)**.
-3. On the server: `sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d marketplace-b.duckdns.org`
-4. Change the `EC2_HOST` secret to the subdomain and the smoke-test URL in the workflow to `https://`.
+The app is served at **https://marketplace-b-ziad.duckdns.org** — a free DuckDNS subdomain pointing at the server's Elastic IP, with a free Let's Encrypt certificate:
+
+1. EC2 → Elastic IPs → Allocate → Associate with the instance (fixed public address).
+2. https://www.duckdns.org → add subdomain `marketplace-b-ziad` → set its IP to the Elastic IP.
+3. Security group inbound rules: SSH (22), HTTP (80), HTTPS (443) from anywhere.
+4. On the server:
+   ```bash
+   sudo sed -i 's/server_name _;/server_name marketplace-b-ziad.duckdns.org;/' /etc/nginx/conf.d/marketplace-b.conf
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo dnf install -y certbot python3-certbot-nginx
+   sudo certbot --nginx -d marketplace-b-ziad.duckdns.org
+   sudo systemctl enable --now certbot-renew.timer   # automatic renewal
+   ```
 
 ### Connecting the two applications
 
-1. Send the server address (e.g. `http://SERVER_IP`) to the partner. They set it in **their** config as `PartnerApi__BaseUrl` (no trailing `/`). Their backend will call `http://SERVER_IP/api/products`.
-2. Check both directions:
-   - `http://SERVER_IP/api/partner-products` → `"available": true` with `"source": "Application A"`
+1. The partner sets **their** `PartnerApi__BaseUrl` to `https://marketplace-b-ziad.duckdns.org` (no trailing `/`). Their backend then calls `https://marketplace-b-ziad.duckdns.org/api/products`.
+2. This app calls the partner at `PARTNER_API_BASE_URL` (in the server's `.env`).
+3. Check both directions:
+   - [https://marketplace-b-ziad.duckdns.org/api/partner-products](https://marketplace-b-ziad.duckdns.org/api/partner-products) → `"available": true` with `"source": "Application A"`
    - Partner's `.../api/partner-products` → `"available": true` with `"source": "Application B"`
-3. Replace `TODO_MY_DEPLOYED_URL` at the top of this README and the screenshots below with ones from the deployed apps.
 
 ---
 
