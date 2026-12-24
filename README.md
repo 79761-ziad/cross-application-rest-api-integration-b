@@ -2,13 +2,17 @@
 
 Node.js / Express marketplace that shows **its own products** together with **external supplier products** fetched live from the partner's application (Application A) through its REST API.
 
+Runs on an **AWS EC2** server (Node.js managed by **PM2**, behind **nginx**), stores data in **Firebase Cloud Firestore**, and is tested and deployed automatically by a **GitHub Actions CI/CD pipeline**.
+
+![CI/CD](https://github.com/79761-ziad/cross-application-rest-api-integration-b/actions/workflows/ci-cd.yml/badge.svg)
+
 ---
 
 ## Student IDs
 
 | | Student ID |
 |---|---|
-| **Me (owner of this repository)** | `TODO_MY_STUDENT_ID` |
+| **Me (owner of this repository)** | `79761` |
 | **Partner** | `79726` |
 
 ## Links
@@ -16,6 +20,7 @@ Node.js / Express marketplace that shows **its own products** together with **ex
 | | URL |
 |---|---|
 | **My deployed application (Application B)** | `TODO_MY_DEPLOYED_URL` |
+| **My GitHub repository** | https://github.com/79761-ziad/cross-application-rest-api-integration-b |
 | **Partner's deployed application (Application A)** — frontend | https://gentle-grass-006927410.8.azurestaticapps.net |
 | **Partner's deployed application (Application A)** — REST API | https://marketplace-a-api.salmontree-30f1f226.polandcentral.azurecontainerapps.io |
 | **Partner's GitHub repository** | https://github.com/79726-rida/cross-application-rest-api-integration |
@@ -37,7 +42,7 @@ Application B is one half of a two-application marketplace. It is fully independ
 - **No loops**: `GET /api/products` only reads our own database and never calls the partner, so the two applications can never call each other recursively.
 - **No database sharing**: Application B never touches Application A's database (and vice versa). All communication is JSON over HTTP.
 
-**Tech stack:** Node.js 22+, Express 4, Firebase Cloud Firestore (`firebase-admin`), SQLite (`node:sqlite`, local fallback), plain HTML + CSS + JavaScript frontend served by the same Express server.
+**Tech stack:** Node.js 22, Express 4, Firebase Cloud Firestore (`firebase-admin`), AWS EC2 (Ubuntu 24.04) + PM2 + nginx, GitHub Actions, SQLite (`node:sqlite`, local fallback), plain HTML + CSS + JavaScript frontend served by the same Express app.
 
 ---
 
@@ -45,8 +50,9 @@ Application B is one half of a two-application marketplace. It is fully independ
 
 ```mermaid
 flowchart LR
-    subgraph B["Application B (this repo) — Node.js"]
-        UIB["Web UI<br/>(HTML/CSS/JS)"] -->|JSON / HTTP| APIB["Express REST API"]
+    subgraph B["Application B (this repo) — AWS EC2"]
+        UIB["Web UI<br/>(HTML/CSS/JS)"] -->|JSON / HTTP| NGX["nginx :80"]
+        NGX --> APIB["Express REST API<br/>Node.js + PM2 :3000"]
         APIB -->|Firebase Admin SDK| DBB[("Firebase Cloud Firestore<br/>B's own database")]
     end
 
@@ -57,6 +63,8 @@ flowchart LR
 
     APIB -->|"GET /api/products<br/>(external supplier products)"| APIA
     APIA -->|"GET /api/products<br/>(external supplier products)"| APIB
+
+    GH["GitHub Actions<br/>CI/CD"] -.->|"test → SSH deploy"| APIB
 ```
 
 Plain-text version:
@@ -64,7 +72,7 @@ Plain-text version:
 ```
  ┌──────────── Application B (this repo) ───────────┐        ┌──────────── Application A (partner) ─────────────┐
  │                                                   │        │                                                  │
- │  Browser UI ──► Express API ──► Firestore         │        │  React UI ──► ASP.NET Core API ──► Supabase PG   │
+ │  Browser ──► nginx ──► Express+PM2 (EC2) ──► Firestore        │  React UI ──► ASP.NET Core API ──► Supabase PG   │
  │                     │                             │        │                     │                            │
  └─────────────────────┼─────────────────────────────┘        └─────────────────────┼────────────────────────────┘
                        │   GET /api/products (JSON over HTTPS)                      │
@@ -275,8 +283,8 @@ counters/products   { next }   ← gives products numeric ids 1, 2, 3… as requ
 ### 1. Install
 
 ```bash
-git clone TODO_MY_REPO_URL
-cd marketplace-b
+git clone https://github.com/79761-ziad/cross-application-rest-api-integration-b.git
+cd cross-application-rest-api-integration-b
 npm install
 ```
 
@@ -294,7 +302,7 @@ Then edit `.env`:
 | `APP_NAME` | `Application B` | Name stamped in `source` of our products |
 | `DB_DRIVER` | `sqlite` | `firestore` (Firebase) or `sqlite` (local file) |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | *(empty)* | Local: path to the Firebase service-account JSON key |
-| `FIREBASE_SERVICE_ACCOUNT_BASE64` | *(empty)* | Deployment: the same key, base64-encoded |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | *(empty)* | Alternative to the key file: the whole key, base64-encoded |
 | `FIRESTORE_COLLECTION` | `products` | Firestore collection name |
 | `SQLITE_PATH` | `./data/marketplace-b.db` | SQLite file (only when `DB_DRIVER=sqlite`) |
 | `PARTNER_API_BASE_URL` | *(empty)* | Base URL of Application A, **without** `/api/products` |
@@ -332,22 +340,92 @@ Stop the mock with Ctrl+C and click **Refresh**: the external section shows a wa
 npm test
 ```
 
-14 tests — the same 7 checks run on both database drivers (SQLite, and Firestore through an in-memory Firestore stand-in, so no Firebase project or internet is needed): contract shape, full CRUD, validation, partner online, combined catalog, partner down (HTTP 200 + local data still works), partner not configured.
+14 tests, no Firebase project or internet needed — the same 7 checks on both database drivers (SQLite, and Firestore through an in-memory Firestore stand-in): contract shape, full CRUD, validation, partner online, combined catalog, partner down (HTTP 200 + local data still works), partner not configured.
 
 ---
 
-## Connecting the two applications (deployment checklist)
+## Deployment on AWS EC2 with CI/CD
 
-1. Deploy this app and set its environment variables:
-   - `DB_DRIVER` = `firestore`
-   - `FIREBASE_SERVICE_ACCOUNT_BASE64` = your key file as one base64 line, made with
-     `base64 -i firebase-service-account.json | tr -d '\n'` (macOS) or `base64 -w0 firebase-service-account.json` (Linux)
-   - `PARTNER_API_BASE_URL` = `https://marketplace-a-api.salmontree-30f1f226.polandcentral.azurecontainerapps.io`
-2. Send your deployed URL to your partner. They set it in **their** config as `PartnerApi__BaseUrl` (e.g. `https://your-app.onrender.com`). Their backend will call `https://your-app.onrender.com/api/products`.
-3. Check both directions:
-   - `https://YOUR-URL/api/partner-products` → `"available": true` with `"source": "Application A"`
+### How it works
+
+```
+git push (main) ──► GitHub Actions
+                     ├─ job "Test":   npm ci → npm test (14 tests)
+                     └─ job "Deploy": (only if tests pass)
+                          SSH into EC2 → scripts/deploy.sh:
+                            git reset to origin/main → npm ci --omit=dev
+                            → pm2 startOrReload (zero downtime) → health check
+                          → smoke test http://SERVER/api/health from outside
+                                    │
+                                    ▼
+      EC2 t3.micro, Ubuntu 24.04 (eu-central-1)
+      nginx :80 ──► Node.js 22 app on :3000, kept alive by PM2 ──► Firebase Firestore
+```
+
+- **Pull requests** only run the tests.
+- **Secrets stay on the server**: `.env` and `firebase-service-account.json` are git-ignored, copied to the server once, and survive every deploy.
+- **PM2** restarts the app if it crashes and starts it again after a server reboot.
+- Files: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml), [`scripts/setup-ec2.sh`](scripts/setup-ec2.sh) (one-time server setup), [`scripts/deploy.sh`](scripts/deploy.sh) (each deploy), [`ecosystem.config.js`](ecosystem.config.js) (PM2), [`deploy/nginx.conf`](deploy/nginx.conf).
+
+### One-time setup
+
+**1. Launch the server** — EC2 → Launch instance (region eu-central-1):
+- Name `marketplace-b`, AMI **Ubuntu Server 24.04 LTS**, instance type **t3.micro**.
+- Key pair → Create new → `marketplace-b-key`, RSA, `.pem` (downloads once — keep it safe).
+- Network: allow **SSH (22) from Anywhere** (GitHub Actions connects from changing IPs; login is by key only) and **HTTP (80) from the internet**.
+- Storage 20 GiB gp3. Launch.
+- Optional but recommended: Elastic IPs → Allocate → Associate with the instance, so the address never changes.
+
+**2. Prepare the server** (from the Mac):
+
+```bash
+chmod 400 ~/Downloads/marketplace-b-key.pem
+ssh -i ~/Downloads/marketplace-b-key.pem ubuntu@SERVER_IP \
+  'curl -fsSL https://raw.githubusercontent.com/79761-ziad/cross-application-rest-api-integration-b/main/scripts/setup-ec2.sh | bash'
+```
+
+**3. Copy the secrets** (from the project folder on the Mac), then deploy once by hand:
+
+```bash
+scp -i ~/Downloads/marketplace-b-key.pem .env firebase-service-account.json ubuntu@SERVER_IP:~/marketplace-b/
+ssh -i ~/Downloads/marketplace-b-key.pem ubuntu@SERVER_IP 'bash ~/marketplace-b/scripts/deploy.sh'
+```
+
+The server's `.env` needs `DB_DRIVER=firestore`, `FIREBASE_SERVICE_ACCOUNT_PATH=./firebase-service-account.json` and `PARTNER_API_BASE_URL` — the same as the local `.env`.
+
+**4. Connect GitHub** — repo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `EC2_HOST` | the server's public IP (or Elastic IP) |
+| `EC2_USER` | `ubuntu` |
+| `EC2_SSH_KEY` | the whole content of `marketplace-b-key.pem` (`cat ~/Downloads/marketplace-b-key.pem \| pbcopy`) |
+
+From then on every push to `main` tests and deploys automatically (Actions → CI/CD).
+
+### Useful commands on the server
+
+```bash
+pm2 status                 # is the app online?
+pm2 logs marketplace-b     # live logs (Ctrl+C to exit)
+pm2 restart marketplace-b  # restart by hand
+sudo systemctl status nginx
+```
+
+### Optional: HTTPS with a free subdomain
+
+1. Get a free subdomain at https://www.duckdns.org (e.g. `marketplace-b.duckdns.org`) pointing at the Elastic IP.
+2. In the security group also allow **HTTPS (443)**.
+3. On the server: `sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d marketplace-b.duckdns.org`
+4. Change the `EC2_HOST` secret to the subdomain and the smoke-test URL in the workflow to `https://`.
+
+### Connecting the two applications
+
+1. Send the server address (e.g. `http://SERVER_IP`) to the partner. They set it in **their** config as `PartnerApi__BaseUrl` (no trailing `/`). Their backend will call `http://SERVER_IP/api/products`.
+2. Check both directions:
+   - `http://SERVER_IP/api/partner-products` → `"available": true` with `"source": "Application A"`
    - Partner's `.../api/partner-products` → `"available": true` with `"source": "Application B"`
-4. Fill in the `TODO_…` placeholders at the top of this README and replace the screenshots below with ones from the deployed apps.
+3. Replace `TODO_MY_DEPLOYED_URL` at the top of this README and the screenshots below with ones from the deployed apps.
 
 ---
 
@@ -370,7 +448,7 @@ npm test
 ```
 marketplace-b/
 ├── src/
-│   ├── server.js                 # entry point
+│   ├── server.js                 # entry point (npm start locally, PM2 on EC2)
 │   ├── app.js                    # Express app: routes, CORS, static UI, errors
 │   ├── config.js                 # environment variables
 │   ├── validation.js             # input validation for POST/PUT
@@ -379,11 +457,15 @@ marketplace-b/
 │   ├── routes/products.js        # local CRUD  (/api/products)
 │   └── services/partnerClient.js # calls Application A, with timeout + fallback
 ├── public/                       # web interface (index.html, styles.css, app.js)
+├── .github/workflows/ci-cd.yml   # CI/CD: test → SSH deploy to EC2
+├── ecosystem.config.js           # PM2 process config
+├── deploy/nginx.conf             # nginx reverse proxy (80 → 3000)
+├── scripts/setup-ec2.sh          # one-time EC2 server setup
+├── scripts/deploy.sh             # deploy: pull → npm ci → pm2 reload → health check
 ├── scripts/mock-partner-a.js     # local stand-in for Application A
-├── test/api.test.js              # automated tests (node:test)
+├── test/api.test.js              # API tests on SQLite and Firestore
 ├── test/fakeFirestore.js         # in-memory Firestore stand-in for tests
 ├── docs/screenshots/
 ├── .env.example
-├── Dockerfile
 └── package.json
 ```
